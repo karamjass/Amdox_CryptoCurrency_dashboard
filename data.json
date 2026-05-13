@@ -1,0 +1,27 @@
+{
+    "initialPrice": 2351.00,
+    "volatility": 15.5,
+    "predictions": [
+        "Predictive Analysis: Bullish Trend",
+        "Market Sentiment: Positive",
+        "AI Confidence Score: 92%",
+        "Resistance Level: $2400",
+        "Support Level: $2310",
+        "Next Interval: Accumulation",
+        "Volume Anomaly Detected"
+    ],
+    "orderBook": [
+        {"buy": "3120.59", "sell": "7660.20"},
+        {"buy": "3125.53", "sell": "7730.39"},
+        {"buy": "2136.33", "sell": "7220.33"},
+        {"buy": "3125.33", "sell": "7723.89"},
+        {"buy": "3128.53", "sell": "7660.05"}
+    ],
+    "ticker": [
+        {"symbol": "BTC/USD", "price": "43,205.00", "change": "+0.10%"},
+        {"symbol": "ETH/USD", "price": "2,351.00", "change": "+23.58%"},
+        {"symbol": "SOL/USD", "price": "138.50", "change": "-2.03%"},
+        {"symbol": "AI/COIN", "price": "177.50", "change": "+0.30%"},
+        {"symbol": "XRP/USD", "price": "0.55", "change": "-0.05%"}
+    ]
+}

@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Crypto Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+
+    <div class="background-mesh"></div>
+
+    <nav>
+        <div class="logo"><i class="fas fa-cube fa-spin" style="color: var(--neon-cyan);"></i> LOGO</div>
+        <div class="menu">
+            <a href="#" class="active">Dashboard</a>
+            <a href="#">Market</a>
+            <a href="#">News</a>
+            <a href="#">Pricing</a>
+        </div>
+        <div class="profile">
+            <i class="fas fa-bell notification"></i>
+            <div class="user-img"></div>
+            <span>Profile <i class="fas fa-chevron-down"></i></span>
+        </div>
+    </nav>
+
+    <main class="dashboard-container">
+        
+        <!-- Left Column: AI Insight -->
+        <section class="card ai-section">
+            <div class="card-header">
+                <h3>AI INSIGHT</h3>
+            </div>
+            <div class="brain-container">
+                <div class="brain-mesh">
+                    <div class="node"></div><div class="node"></div><div class="node"></div>
+                    <div class="node"></div><div class="node"></div><div class="node"></div>
+                    <div class="connection r1"></div>
+                    <div class="connection r2"></div>
+                </div>
+            </div>
+            <div class="prediction-list" id="prediction-list">
+                <!-- Data loads here -->
+            </div>
+        </section>
+
+        <!-- Right Column: Charts & Trading -->
+        <section class="main-content">
+            
+            <!-- Top: Main Chart -->
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h3>Market Forecast (AI Model)</h3>
+                    <div class="live-tag"><div class="blink"></div> LIVE</div>
+                </div>
+                <div class="canvas-wrapper">
+                    <div class="overlay-info">
+                        <span id="current-price" class="neon-text">LOADING...</span>
+                        <small style="color: #aaa;">Predicted Accuracy: 98.4%</small>
+                    </div>
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Bottom: Trading Interface -->
+            <div class="trading-grid">
+                <!-- Buy/Sell -->
+                <div class="card trade-card">
+                    <h3>Trading</h3>
+                    <div class="input-group">
+                        <label>Price</label>
+                        <input type="text" value="MARKET" readonly>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn-buy">BUY</button>
+                        <button class="btn-sell">SELL</button>
+                    </div>
+                </div>
+
+                <!-- Order Book -->
+                <div class="card order-card">
+                    <div class="order-header">
+                        <span>Order Book</span>
+                        <i class="fas fa-bars"></i>
+                    </div>
+                    <div class="order-list" id="order-list">
+                        <!-- Data loads here -->
+                    </div>
+                </div>
+
+                <!-- Depth Mini Chart -->
+                <div class="card depth-card">
+                    <h3>Depth</h3>
+                    <div class="depth-wrapper">
+                        <canvas id="depthChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <footer class="ticker-wrap">
+        <div class="ticker" id="ticker-content">
+            <!-- Data loads here -->
+        </div>
+    </footer>
+
+    <script>
+        // --- 1. SETUP & CONFIG ---
+        let chartData = [];
+        const maxDataPoints = 150;
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        const depthCtx = document.getElementById('depthChart').getContext('2d');
+        let width = 0, height = 0;
+        let depthWidth = 0, depthHeight = 0;
+
+        // --- 2. INTERNAL FALLBACK DATA ---
+        const fallbackData = {
+            "initialPrice": 2351.00,
+            "volatility": 8.5,
+            "predictions": [
+                "Predictive Analysis: Bullish Trend",
+                "Market Sentiment: Positive",
+                "AI Confidence Score: 92%",
+                "Resistance Level: $2400",
+                "Support Level: $2310"
+            ],
+            "orderBook": [
+                {"buy": "3120.59", "sell": "7660.20"},
+                {"buy": "3125.53", "sell": "7730.39"},
+                {"buy": "2136.33", "sell": "7220.33"},
+                {"buy": "3125.33", "sell": "7723.89"}
+            ],
+            "ticker": [
+                {"symbol": "BTC/USD", "price": "43,205.00", "change": "+0.10%"},
+                {"symbol": "ETH/USD", "price": "2,351.00", "change": "+23.58%"},
+                {"symbol": "SOL/USD", "price": "138.50", "change": "-2.03%"},
+                {"symbol": "AI/COIN", "price": "177.50", "change": "+0.30%"},
+                {"symbol": "XRP/USD", "price": "0.55", "change": "-0.05%"}
+            ]
+        };
+
+        // --- 3. DATA LOADING LOGIC ---
+        async function initDashboard() {
+            let data;
+            
+            try {
+                const response = await fetch('data.json');
+                if (!response.ok) throw new Error("Network response was not ok");
+                data = await response.json();
+                console.log("Loaded from data.json");
+            } catch (error) {
+                console.warn("External JSON failed to load. Using fallback data.", error);
+                data = fallbackData;
+            }
+
+            // Populate UI
+            populatePredictions(data.predictions);
+            populateTicker(data.ticker);
+            populateOrderBook(data.orderBook);
+            
+            // Initialize Chart Data
+            let price = data.initialPrice;
+            for (let i = 0; i < maxDataPoints; i++) {
+                chartData.push(price);
+            }
+
+            // Start
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+            requestAnimationFrame(animate);
+            
+            // Simulate Real-time Data
+            setInterval(() => {
+                const lastPrice = chartData[chartData.length - 1];
+                const change = (Math.random() - 0.48) * data.volatility; 
+                const newPrice = lastPrice + change;
+                
+                chartData.shift();
+                chartData.push(newPrice);
+                
+                const el = document.getElementById('current-price');
+                if (el) {
+                    const diff = newPrice - data.initialPrice;
+                    const color = diff >= 0 ? '#00f2ff' : '#ff2e2e';
+                    el.style.textShadow = `0 0 15px ${color}`;
+                    el.innerText = `$${newPrice.toFixed(2)}`;
+                }
+            }, 50);
+        }
+
+        // --- 4. RENDER FUNCTIONS ---
+        function populatePredictions(items) {
+            const container = document.getElementById('prediction-list');
+            if (!container) return;
+            container.innerHTML = ''; 
+            items.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'pred-item';
+                div.innerHTML = `<span class="dot"></span> ${item}`;
+                container.appendChild(div);
+            });
+        }
+
+        function populateTicker(items) {
+            const container = document.getElementById('ticker-content');
+            if (!container) return;
+            let html = '';
+            // FIX: Duplicate items enough times for seamless loop
+            const duplicates = 4;
+            for (let d = 0; d < duplicates; d++) {
+                items.forEach(item => {
+                    const color = item.change.includes('+') ? 'green' : 'red';
+                    html += `<div class="ticker-item">
+                        <span class="t-name">${item.symbol}</span>
+                        <span class="t-price">${item.price}</span>
+                        <span class="t-change ${color}">${item.change}</span>
+                    </div>`;
+                });
+            }
+            container.innerHTML = html;
+        }
+
+        function populateOrderBook(orders) {
+            const container = document.getElementById('order-list');
+            if (!container) return;
+            container.innerHTML = '';
+            orders.forEach(order => {
+                const div = document.createElement('div');
+                div.className = 'order-row';
+                div.innerHTML = `<span class="buy-nums">${order.buy}</span><span class="sell-nums">${order.sell}</span>`;
+                container.appendChild(div);
+            });
+        }
+
+        // FIX: Proper canvas resize using devicePixelRatio for sharp rendering
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+
+            const mainC = document.getElementById('mainChart');
+            if (mainC && mainC.parentElement) {
+                const rect = mainC.parentElement.getBoundingClientRect();
+                width = rect.width;
+                height = rect.height;
+                mainC.width = width * dpr;
+                mainC.height = height * dpr;
+                mainC.style.width = width + 'px';
+                mainC.style.height = height + 'px';
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            const depthC = document.getElementById('depthChart');
+            if (depthC && depthC.parentElement) {
+                const rect = depthC.parentElement.getBoundingClientRect();
+                depthWidth = rect.width;
+                depthHeight = rect.height;
+                depthC.width = depthWidth * dpr;
+                depthC.height = depthHeight * dpr;
+                depthC.style.width = depthWidth + 'px';
+                depthC.style.height = depthHeight + 'px';
+                depthCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+        }
+
+        function drawMainChart() {
+            if (!width || !height || chartData.length === 0) return;
+            
+            // FIX: Reset shadow state before clearing
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw grid lines
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 6; i++) {
+                const gy = (height / 6) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(width, gy);
+                ctx.stroke();
+            }
+            for (let i = 0; i < 10; i++) {
+                const gx = (width / 10) * i;
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, height);
+                ctx.stroke();
+            }
+
+            const gradient = ctx.createLinearGradient(0, 0, 0, height);
+            gradient.addColorStop(0, 'rgba(0, 242, 255, 0.3)');
+            gradient.addColorStop(1, 'rgba(0, 242, 255, 0)');
+
+            const min = Math.min(...chartData);
+            const max = Math.max(...chartData);
+            const range = max - min || 1;
+
+            // FIX: Use quadratic curves for smoother lines
+            ctx.beginPath();
+            const padding = 15;
+
+            for (let i = 0; i < chartData.length; i++) {
+                const x = (i / (maxDataPoints - 1)) * width;
+                const normalizedY = (chartData[i] - min) / range;
+                const y = height - (normalizedY * (height - padding * 2) + padding);
+                
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    const prevX = ((i - 1) / (maxDataPoints - 1)) * width;
+                    const prevNorm = (chartData[i - 1] - min) / range;
+                    const prevY = height - (prevNorm * (height - padding * 2) + padding);
+                    const cpX = (prevX + x) / 2;
+                    ctx.quadraticCurveTo(prevX, prevY, cpX, (prevY + y) / 2);
+                }
+            }
+
+            // Stroke the line
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#00f2ff';
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = '#00f2ff';
+            ctx.stroke();
+
+            // FIX: Save path and create separate fill path
+            const lastX = width;
+            const lastNorm = (chartData[chartData.length - 1] - min) / range;
+            const lastY = height - (lastNorm * (height - padding * 2) + padding);
+            
+            ctx.lineTo(lastX, lastY);
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.closePath();
+
+            // Reset shadow before fill
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // FIX: Draw orb at correct position (not at edge)
+            const orbX = ((chartData.length - 1) / (maxDataPoints - 1)) * width;
+            ctx.beginPath();
+            ctx.arc(orbX, lastY, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00f2ff';
+            ctx.fill();
+
+            // Outer glow ring
+            ctx.beginPath();
+            ctx.arc(orbX, lastY, 10, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(0, 242, 255, 0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.shadowBlur = 0;
+            ctx.stroke();
+
+            // Reset shadow
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+        }
+
+        function drawDepthChart() {
+            const dW = depthWidth;
+            const dH = depthHeight;
+            if (!dW || !dH) return;
+
+            depthCtx.shadowBlur = 0;
+            depthCtx.shadowColor = 'transparent';
+            depthCtx.clearRect(0, 0, dW, dH);
+
+            // FIX: Correct colors — Green/Cyan for buy, Red for sell
+            // Buy side (left - cyan/green)
+            depthCtx.beginPath();
+            depthCtx.moveTo(0, dH);
+            depthCtx.lineTo(0, dH * 0.3);
+            depthCtx.lineTo(dW * 0.3, dH * 0.5);
+            depthCtx.lineTo(dW * 0.48, dH * 0.75);
+            depthCtx.lineTo(dW * 0.48, dH);
+            depthCtx.closePath();
+            const buyGrad = depthCtx.createLinearGradient(0, 0, 0, dH);
+            buyGrad.addColorStop(0, 'rgba(0, 242, 255, 0.5)');
+            buyGrad.addColorStop(1, 'rgba(0, 242, 255, 0.05)');
+            depthCtx.fillStyle = buyGrad;
+            depthCtx.fill();
+            
+            // Buy border
+            depthCtx.beginPath();
+            depthCtx.moveTo(0, dH * 0.3);
+            depthCtx.lineTo(dW * 0.3, dH * 0.5);
+            depthCtx.lineTo(dW * 0.48, dH * 0.75);
+            depthCtx.strokeStyle = 'rgba(0, 242, 255, 0.8)';
+            depthCtx.lineWidth = 1.5;
+            depthCtx.stroke();
+
+            // Sell side (right - red)
+            depthCtx.beginPath();
+            depthCtx.moveTo(dW, dH);
+            depthCtx.lineTo(dW, dH * 0.2);
+            depthCtx.lineTo(dW * 0.7, dH * 0.45);
+            depthCtx.lineTo(dW * 0.52, dH * 0.75);
+            depthCtx.lineTo(dW * 0.52, dH);
+            depthCtx.closePath();
+            const sellGrad = depthCtx.createLinearGradient(0, 0, 0, dH);
+            sellGrad.addColorStop(0, 'rgba(255, 46, 46, 0.5)');
+            sellGrad.addColorStop(1, 'rgba(255, 46, 46, 0.05)');
+            depthCtx.fillStyle = sellGrad;
+            depthCtx.fill();
+
+            // Sell border
+            depthCtx.beginPath();
+            depthCtx.moveTo(dW, dH * 0.2);
+            depthCtx.lineTo(dW * 0.7, dH * 0.45);
+            depthCtx.lineTo(dW * 0.52, dH * 0.75);
+            depthCtx.strokeStyle = 'rgba(255, 46, 46, 0.8)';
+            depthCtx.lineWidth = 1.5;
+            depthCtx.stroke();
+
+            // Center line
+            depthCtx.beginPath();
+            depthCtx.moveTo(dW * 0.5, 0);
+            depthCtx.lineTo(dW * 0.5, dH);
+            depthCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            depthCtx.lineWidth = 1;
+            depthCtx.setLineDash([4, 4]);
+            depthCtx.stroke();
+            depthCtx.setLineDash([]);
+        }
+
+        function animate() {
+            drawMainChart();
+            drawDepthChart();
+            requestAnimationFrame(animate);
+        }
+
+        window.onload = initDashboard;
+    </script>
+</body>
+</html>
